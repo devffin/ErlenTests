@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#e8eeef;--panel:#f6f9f9;--ink:#12242b;--muted:#566b72;--line:#c5d2d5;--accent:#1d6b74;--on-accent:#fff;--display:"Bricolage Grotesque",system-ui,sans-serif;--body:"Instrument Sans",system-ui,sans-serif}
-body.dark{--bg:#0c181d;--panel:#122229;--ink:#e6f0f1;--muted:#8fa6ad;--line:#23383f;--accent:#4fc1cc;--on-accent:#0c181d}
+body.dark,html[data-theme="dark"]{--bg:#0c181d;--panel:#122229;--ink:#e6f0f1;--muted:#8fa6ad;--line:#23383f;--accent:#4fc1cc;--on-accent:#0c181d}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.6 var(--body);transition:background .3s,color .3s}
 a{color:inherit}
@@ -41,7 +41,24 @@ footer{text-align:center;color:var(--muted);padding:1.5rem 0 3rem;font-size:.9re
 .pub-gauche{left:20px}.pub-droite{right:20px}
 @media(max-width:1200px){.pub{display:none}}
 @media(max-width:480px){.top{align-items:flex-start}.theme{font-size:.8rem;padding:.45rem .7rem}.hero{padding-top:1.5rem}}
+
+/* Navigation commune */
+.site-nav{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;padding:0 0 1.25rem;border-bottom:1px solid var(--line)}
+.site-nav a{display:inline-flex;align-items:center;padding:.45rem .8rem;border-radius:99px;color:var(--muted);font-size:.9rem;font-weight:600;text-decoration:none;transition:background .2s,color .2s}
+.site-nav a:hover,.site-nav a[aria-current="page"]{background:var(--panel);color:var(--ink)}
+.site-nav a[aria-current="page"]{box-shadow:inset 0 0 0 1px var(--line)}
+.stream-state{font-size:.9rem;color:var(--muted);min-height:1.5em;margin:.4rem 0}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
 </style>
+<script>
+try {
+  if (localStorage.getItem("erlen-theme") === "dark") {
+    document.documentElement.dataset.theme = "dark";
+  }
+} catch (error) {}
+</script>
 </head>
 <body>
 <div class="pub pub-gauche"><img src="https://devffin.github.io/dl/pub/side/160x500/ad3.png" alt="Publicité" onclick="window.location.href='https://devffin.github.io/rdir?type=pub&pubnb=3'"></div>
@@ -51,6 +68,11 @@ footer{text-align:center;color:var(--muted);padding:1.5rem 0 3rem;font-size:.9re
 <a class="logo" href="./">Erlen<span>.</span></a>
 <button class="theme" id="themeBtn" type="button" onclick="toggleDarkMode()">🌙 Mode sombre</button>
 </header>
+<nav class="site-nav" aria-label="Navigation principale">
+<a href="./">Accueil</a>
+<a href="oslo.html">Oslo</a>
+<a href="iradio.html" aria-current="page">IRadio</a>
+</nav>
 <main>
 <section class="hero">
 <h1>IRadio, en direct.</h1>
@@ -58,10 +80,11 @@ footer{text-align:center;color:var(--muted);padding:1.5rem 0 3rem;font-size:.9re
 </section>
 <section class="station">
 <h2>IRadio Web</h2>
-<audio controls preload="none">
+<audio id="radioPlayer" controls preload="none" aria-label="Lecteur radio">
 <source src="https://uk22freenew.listen2myradio.com/live.mp3?typeportmount=ice_19482_stream_255980060" type="audio/mpeg">
 Votre navigateur ne prend pas en charge la lecture audio.
 </audio>
+<p class="stream-state" id="streamState" role="status" aria-live="polite">Prêt à écouter.</p>
 <div class="programme"><strong>En ce moment :</strong> <span id="programme2">Chargement...</span></div>
 </section>
 <section class="contact">
@@ -74,11 +97,34 @@ Votre navigateur ne prend pas en charge la lecture audio.
 <footer>© 2026 Erlen</footer>
 </div>
 <script>
-function toggleDarkMode(){
- document.body.classList.toggle("dark");
- document.getElementById("themeBtn").textContent =
- document.body.classList.contains("dark") ? "☀️ Mode clair" : "🌙 Mode sombre";
+
+const lecteur=document.getElementById("radioPlayer");
+const etatFlux=document.getElementById("streamState");
+lecteur.addEventListener("play",()=>{etatFlux.textContent="Connexion au flux…";});
+lecteur.addEventListener("playing",()=>{etatFlux.textContent="Lecture en cours.";});
+lecteur.addEventListener("waiting",()=>{etatFlux.textContent="Mise en mémoire tampon…";});
+lecteur.addEventListener("stalled",()=>{etatFlux.textContent="Le flux tarde à répondre…";});
+lecteur.addEventListener("pause",()=>{etatFlux.textContent="Lecture en pause.";});
+lecteur.addEventListener("ended",()=>{etatFlux.textContent="La diffusion est terminée.";});
+lecteur.addEventListener("emptied",()=>{etatFlux.textContent="Flux en attente.";});
+lecteur.addEventListener("error",()=>{
+  etatFlux.textContent="Impossible de lire ce flux. Vérifiez votre connexion ou réessayez plus tard.";
+});
+
+function appliquerTheme(mode){
+  const sombre = mode === "dark";
+  document.documentElement.dataset.theme = sombre ? "dark" : "light";
+  document.body.classList.toggle("dark", sombre);
+  document.getElementById("themeBtn").textContent = sombre ? "☀️ Mode clair" : "🌙 Mode sombre";
+  try { localStorage.setItem("erlen-theme", sombre ? "dark" : "light"); } catch (error) {}
 }
+function toggleDarkMode(){
+  const sombre = document.documentElement.dataset.theme !== "dark";
+  appliquerTheme(sombre ? "dark" : "light");
+}
+document.addEventListener("DOMContentLoaded", () => {
+  appliquerTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+});
 async function chargerProgramme(){
  const cible=document.getElementById("programme2");
  try{
@@ -86,7 +132,7 @@ async function chargerProgramme(){
   if(!response.ok) throw new Error("HTTP "+response.status);
   const texte=(await response.text()).trim();
   cible.textContent=texte || "Aucun programme communiqué";
- }catch(error){cible.textContent="Indisponible";}
+ }catch(error){cible.textContent="Programme temporairement indisponible.";}
 }
 chargerProgramme();
 setInterval(chargerProgramme,10000);

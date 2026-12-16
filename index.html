@@ -14,7 +14,7 @@
   --display:"Bricolage Grotesque",system-ui,sans-serif;
   --body:"Instrument Sans",system-ui,sans-serif;
 }
-body.dark{
+body.dark,html[data-theme="dark"]{
   --bg:#0c181d; --panel:#122229; --ink:#e6f0f1; --muted:#8fa6ad;
   --line:#23383f; --accent:#4fc1cc; --air:#ff6a52; --on-accent:#0c181d;
 }
@@ -81,28 +81,45 @@ footer{text-align:center;color:var(--muted);padding:1.5rem 0 3rem;font-size:.9re
 .ticker{overflow:hidden;white-space:nowrap;margin:0 0 1.25rem;border-block:1px solid var(--line);padding:.6rem 0}
 .ticker span{display:inline-block;padding-left:100%;animation:scroll 12s linear infinite}
 @keyframes scroll{to{transform:translateX(-100%)}}
-@media (prefers-reduced-motion:reduce){.ticker span{animation:none;padding-left:0}.station.live .dot{animation:none}.modal{animation:none}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .ticker span{animation:none;padding-left:0}
+}
+
+/* Navigation commune */
+.site-nav{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;padding:0 0 1.25rem;border-bottom:1px solid var(--line)}
+.site-nav a{display:inline-flex;align-items:center;padding:.45rem .8rem;border-radius:99px;color:var(--muted);font-size:.9rem;font-weight:600;text-decoration:none;transition:background .2s,color .2s}
+.site-nav a:hover,.site-nav a[aria-current="page"]{background:var(--panel);color:var(--ink)}
+.site-nav a[aria-current="page"]{box-shadow:inset 0 0 0 1px var(--line)}
+.stream-state{font-size:.9rem;color:var(--muted);min-height:1.5em;margin:.4rem 0}
 </style>
+<script>
+try {
+  if (localStorage.getItem("erlen-theme") === "dark") {
+    document.documentElement.dataset.theme = "dark";
+  }
+} catch (error) {}
+</script>
 </head>
 <body>
 
 <!-- Bienvenue -->
-<div id="welcomePopup" class="overlay open" role="dialog" aria-modal="true" aria-labelledby="wt">
+<div id="welcomePopup" class="overlay open" role="dialog" aria-modal="true" aria-hidden="false" aria-labelledby="wt">
   <div class="modal">
-    <button class="x" onclick="closePopup()" aria-label="Fermer">✖</button>
+    <button class="x" type="button" onclick="closePopup()" aria-label="Fermer la fenêtre de bienvenue">✖</button>
     <h2 id="wt">Bienvenue sur Erlen</h2>
     <div class="ticker"><span>Radios gratuites ⌾ Site en développement ⌾ Bonne écoute</span></div>
-    <button class="btn" onclick="closePopup()">Écouter</button>
+    <button class="btn" type="button" onclick="closePopup()">Écouter</button>
   </div>
 </div>
 
 <!-- Radio muette -->
-<div id="noSoundPopup" class="overlay" role="alertdialog" aria-modal="true" aria-labelledby="nst">
+<div id="noSoundPopup" class="overlay" role="alertdialog" aria-modal="true" aria-hidden="true" aria-labelledby="nst">
   <div class="modal">
-    <button class="x" onclick="closeNoSound()" aria-label="Fermer">✖</button>
+    <button class="x" type="button" onclick="closeNoSound()" aria-label="Fermer l'alerte">✖</button>
     <h2 id="nst">Cette radio ne diffuse pas.</h2>
     <p id="nsName">Cette radio ne diffuse pas. Veuillez contacter l'emmeteur pour qu'il reprenne ses diffusions.</p>
-    <button class="btn" onclick="closeNoSound()">Compris</button>
+    <button class="btn" type="button" onclick="closeNoSound()">Compris</button>
   </div>
 </div>
 
@@ -118,6 +135,11 @@ footer{text-align:center;color:var(--muted);padding:1.5rem 0 3rem;font-size:.9re
     <a class="logo" href="./">Erlen<span>.</span></a>
     <button class="theme" id="themeBtn" onclick="toggleDarkMode()">🌙 Mode sombre</button>
   </header>
+<nav class="site-nav" aria-label="Navigation principale">
+<a href="./" aria-current="page">Accueil</a>
+<a href="oslo.html">Oslo</a>
+<a href="iradio.html">IRadio</a>
+</nav>
 
   <section class="hero">
     <h1>Des radios, en direct.</h1>
@@ -170,14 +192,84 @@ footer{text-align:center;color:var(--muted);padding:1.5rem 0 3rem;font-size:.9re
 </div>
 
 <script>
-function closePopup(){ document.getElementById("welcomePopup").classList.remove("open"); }
-function closeNoSound(){ document.getElementById("noSoundPopup").classList.remove("open"); }
-
-function toggleDarkMode(){
-  document.body.classList.toggle("dark");
-  document.getElementById("themeBtn").textContent =
-    document.body.classList.contains("dark") ? "☀️ Mode clair" : "🌙 Mode sombre";
+let popupReturnFocus = null;
+function synchroniserFondModal(){
+  const ouvert = Boolean(document.querySelector(".overlay.open"));
+  const contenu = document.querySelector(".wrap");
+  if(contenu) contenu.inert = ouvert;
 }
+function ouvrirPopup(id){
+  const popup = document.getElementById(id);
+  if(!popup) return;
+  if(!popup.classList.contains("open")) popupReturnFocus = document.activeElement;
+  popup.classList.add("open");
+  popup.setAttribute("aria-hidden","false");
+  synchroniserFondModal();
+  const premier = popup.querySelector("button:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])");
+  if(premier) premier.focus();
+}
+function fermerPopup(id){
+  const popup = document.getElementById(id);
+  if(!popup) return;
+  popup.classList.remove("open");
+  popup.setAttribute("aria-hidden","true");
+  synchroniserFondModal();
+  if(!document.querySelector(".overlay.open")){
+    if(popupReturnFocus && popupReturnFocus.isConnected) popupReturnFocus.focus();
+    popupReturnFocus = null;
+  }else{
+    const restant = document.querySelector(".overlay.open");
+    const premier = restant.querySelector("button:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])");
+    if(premier) premier.focus();
+  }
+}
+function closePopup(){ fermerPopup("welcomePopup"); }
+function closeNoSound(){ fermerPopup("noSoundPopup"); }
+document.addEventListener("keydown", event => {
+  const popup = document.querySelector(".overlay.open");
+  if(!popup) return;
+  if(event.key === "Escape"){
+    event.preventDefault();
+    if(popup.id === "welcomePopup") closePopup();
+    else if(popup.id === "noSoundPopup") closeNoSound();
+    return;
+  }
+  if(event.key !== "Tab") return;
+  const elements = [...popup.querySelectorAll("a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex='-1'])")]
+    .filter(element => element.getClientRects().length > 0);
+  if(!elements.length){ event.preventDefault(); return; }
+  const first = elements[0], last = elements[elements.length-1];
+  if(event.shiftKey && (document.activeElement === first || !popup.contains(document.activeElement))){
+    event.preventDefault(); last.focus();
+  }else if(!event.shiftKey && (document.activeElement === last || !popup.contains(document.activeElement))){
+    event.preventDefault(); first.focus();
+  }
+});
+document.querySelectorAll(".overlay").forEach(popup => {
+  popup.addEventListener("click", event => {
+    if(event.target === popup && popup.id === "welcomePopup") closePopup();
+  });
+});
+
+function appliquerTheme(mode){
+  const sombre = mode === "dark";
+  document.documentElement.dataset.theme = sombre ? "dark" : "light";
+  document.body.classList.toggle("dark", sombre);
+  document.getElementById("themeBtn").textContent = sombre ? "☀️ Mode clair" : "🌙 Mode sombre";
+  try { localStorage.setItem("erlen-theme", sombre ? "dark" : "light"); } catch (error) {}
+}
+function toggleDarkMode(){
+  const sombre = document.documentElement.dataset.theme !== "dark";
+  appliquerTheme(sombre ? "dark" : "light");
+}
+document.addEventListener("DOMContentLoaded", () => {
+  appliquerTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+  synchroniserFondModal();
+  if(document.getElementById("welcomePopup").classList.contains("open")){
+    const premier = document.querySelector("#welcomePopup button:not([disabled])");
+    if(premier) premier.focus();
+  }
+});
 
 /* Programme en cours */
 function chargerProgramme(){
@@ -206,7 +298,7 @@ document.querySelectorAll(".station").forEach(station=>{
     setLive(false);
     audio.pause();
     document.getElementById("nsName").textContent = name + " : aucun son n'a été détecté.";
-    document.getElementById("noSoundPopup").classList.add("open");
+    ouvrirPopup("noSoundPopup");
   }
   function watch(){
     clearTimeout(timer);
