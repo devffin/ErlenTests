@@ -81,7 +81,10 @@ footer{text-align:center;color:var(--muted);padding:1.5rem 0 3rem;font-size:.9re
 .ticker{overflow:hidden;white-space:nowrap;margin:0 0 1.25rem;border-block:1px solid var(--line);padding:.6rem 0}
 .ticker span{display:inline-block;padding-left:100%;animation:scroll 12s linear infinite}
 @keyframes scroll{to{transform:translateX(-100%)}}
-@media (prefers-reduced-motion:reduce){.ticker span{animation:none;padding-left:0}.station.live .dot{animation:none}.modal{animation:none}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .ticker span{animation:none;padding-left:0}
+}
 
 /* Navigation commune */
 .site-nav{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;padding:0 0 1.25rem;border-bottom:1px solid var(--line)}
@@ -101,22 +104,22 @@ try {
 <body>
 
 <!-- Bienvenue -->
-<div id="welcomePopup" class="overlay open" role="dialog" aria-modal="true" aria-labelledby="wt">
+<div id="welcomePopup" class="overlay open" role="dialog" aria-modal="true" aria-hidden="false" aria-labelledby="wt">
   <div class="modal">
-    <button class="x" onclick="closePopup()" aria-label="Fermer">✖</button>
+    <button class="x" type="button" onclick="closePopup()" aria-label="Fermer la fenêtre de bienvenue">✖</button>
     <h2 id="wt">Bienvenue sur Erlen</h2>
     <div class="ticker"><span>Radios gratuites ⌾ Site en développement ⌾ Bonne écoute</span></div>
-    <button class="btn" onclick="closePopup()">Écouter</button>
+    <button class="btn" type="button" onclick="closePopup()">Écouter</button>
   </div>
 </div>
 
 <!-- Radio muette -->
-<div id="noSoundPopup" class="overlay" role="alertdialog" aria-modal="true" aria-labelledby="nst">
+<div id="noSoundPopup" class="overlay" role="alertdialog" aria-modal="true" aria-hidden="true" aria-labelledby="nst">
   <div class="modal">
-    <button class="x" onclick="closeNoSound()" aria-label="Fermer">✖</button>
+    <button class="x" type="button" onclick="closeNoSound()" aria-label="Fermer l'alerte">✖</button>
     <h2 id="nst">Cette radio ne diffuse pas.</h2>
     <p id="nsName">Cette radio ne diffuse pas. Veuillez contacter l'emmeteur pour qu'il reprenne ses diffusions.</p>
-    <button class="btn" onclick="closeNoSound()">Compris</button>
+    <button class="btn" type="button" onclick="closeNoSound()">Compris</button>
   </div>
 </div>
 
@@ -189,8 +192,64 @@ try {
 </div>
 
 <script>
-function closePopup(){ document.getElementById("welcomePopup").classList.remove("open"); }
-function closeNoSound(){ document.getElementById("noSoundPopup").classList.remove("open"); }
+let popupReturnFocus = null;
+function synchroniserFondModal(){
+  const ouvert = Boolean(document.querySelector(".overlay.open"));
+  const contenu = document.querySelector(".wrap");
+  if(contenu) contenu.inert = ouvert;
+}
+function ouvrirPopup(id){
+  const popup = document.getElementById(id);
+  if(!popup) return;
+  if(!popup.classList.contains("open")) popupReturnFocus = document.activeElement;
+  popup.classList.add("open");
+  popup.setAttribute("aria-hidden","false");
+  synchroniserFondModal();
+  const premier = popup.querySelector("button:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])");
+  if(premier) premier.focus();
+}
+function fermerPopup(id){
+  const popup = document.getElementById(id);
+  if(!popup) return;
+  popup.classList.remove("open");
+  popup.setAttribute("aria-hidden","true");
+  synchroniserFondModal();
+  if(!document.querySelector(".overlay.open")){
+    if(popupReturnFocus && popupReturnFocus.isConnected) popupReturnFocus.focus();
+    popupReturnFocus = null;
+  }else{
+    const restant = document.querySelector(".overlay.open");
+    const premier = restant.querySelector("button:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])");
+    if(premier) premier.focus();
+  }
+}
+function closePopup(){ fermerPopup("welcomePopup"); }
+function closeNoSound(){ fermerPopup("noSoundPopup"); }
+document.addEventListener("keydown", event => {
+  const popup = document.querySelector(".overlay.open");
+  if(!popup) return;
+  if(event.key === "Escape"){
+    event.preventDefault();
+    if(popup.id === "welcomePopup") closePopup();
+    else if(popup.id === "noSoundPopup") closeNoSound();
+    return;
+  }
+  if(event.key !== "Tab") return;
+  const elements = [...popup.querySelectorAll("a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex='-1'])")]
+    .filter(element => element.getClientRects().length > 0);
+  if(!elements.length){ event.preventDefault(); return; }
+  const first = elements[0], last = elements[elements.length-1];
+  if(event.shiftKey && (document.activeElement === first || !popup.contains(document.activeElement))){
+    event.preventDefault(); last.focus();
+  }else if(!event.shiftKey && (document.activeElement === last || !popup.contains(document.activeElement))){
+    event.preventDefault(); first.focus();
+  }
+});
+document.querySelectorAll(".overlay").forEach(popup => {
+  popup.addEventListener("click", event => {
+    if(event.target === popup && popup.id === "welcomePopup") closePopup();
+  });
+});
 
 function appliquerTheme(mode){
   const sombre = mode === "dark";
@@ -205,6 +264,11 @@ function toggleDarkMode(){
 }
 document.addEventListener("DOMContentLoaded", () => {
   appliquerTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+  synchroniserFondModal();
+  if(document.getElementById("welcomePopup").classList.contains("open")){
+    const premier = document.querySelector("#welcomePopup button:not([disabled])");
+    if(premier) premier.focus();
+  }
 });
 
 /* Programme en cours */
@@ -234,7 +298,7 @@ document.querySelectorAll(".station").forEach(station=>{
     setLive(false);
     audio.pause();
     document.getElementById("nsName").textContent = name + " : aucun son n'a été détecté.";
-    document.getElementById("noSoundPopup").classList.add("open");
+    ouvrirPopup("noSoundPopup");
   }
   function watch(){
     clearTimeout(timer);
