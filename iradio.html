@@ -48,6 +48,9 @@ footer{text-align:center;color:var(--muted);padding:1.5rem 0 3rem;font-size:.9re
 .site-nav a:hover,.site-nav a[aria-current="page"]{background:var(--panel);color:var(--ink)}
 .site-nav a[aria-current="page"]{box-shadow:inset 0 0 0 1px var(--line)}
 .stream-state{font-size:.9rem;color:var(--muted);min-height:1.5em;margin:.4rem 0}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
 </style>
 <script>
 try {
@@ -102,7 +105,11 @@ lecteur.addEventListener("playing",()=>{etatFlux.textContent="Lecture en cours."
 lecteur.addEventListener("waiting",()=>{etatFlux.textContent="Mise en mémoire tampon…";});
 lecteur.addEventListener("stalled",()=>{etatFlux.textContent="Le flux tarde à répondre…";});
 lecteur.addEventListener("pause",()=>{etatFlux.textContent="Lecture en pause.";});
-lecteur.addEventListener("error",()=>{etatFlux.textContent="Flux indisponible. Réessayez un peu plus tard.";});
+lecteur.addEventListener("ended",()=>{etatFlux.textContent="La diffusion est terminée.";});
+lecteur.addEventListener("emptied",()=>{etatFlux.textContent="Flux en attente.";});
+lecteur.addEventListener("error",()=>{
+  etatFlux.textContent="Impossible de lire ce flux. Vérifiez votre connexion ou réessayez plus tard.";
+});
 
 function appliquerTheme(mode){
   const sombre = mode === "dark";
@@ -125,7 +132,7 @@ async function chargerProgramme(){
   if(!response.ok) throw new Error("HTTP "+response.status);
   const texte=(await response.text()).trim();
   cible.textContent=texte || "Aucun programme communiqué";
- }catch(error){cible.textContent="Indisponible";}
+ }catch(error){cible.textContent="Programme temporairement indisponible.";}
 }
 chargerProgramme();
 setInterval(chargerProgramme,10000);
