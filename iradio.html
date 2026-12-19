@@ -44,6 +44,7 @@ audio{width:100%;display:block;margin:.75rem 0 1rem}
 
 </style>
 <script src="assets/js/theme-init.js"></script>
+<script src="assets/js/programme-refresh.js"></script>
 </head>
 <body>
 <div class="pub pub-gauche"><img src="https://devffin.github.io/dl/pub/side/160x500/ad3.png" alt="Publicité" onclick="window.location.href='https://devffin.github.io/rdir?type=pub&pubnb=3'"></div>
@@ -114,15 +115,16 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 async function chargerProgramme(){
  const cible=document.getElementById("programme2");
+ if(!cible) return;
  try{
   const response=await fetch("programme2.txt",{cache:"no-store"});
-  if(!response.ok) throw new Error("HTTP "+response.status);
-  const texte=(await response.text()).trim();
-  cible.textContent=texte || "Aucun programme communiqué";
- }catch(error){cible.textContent="Programme temporairement indisponible.";}
+  const texte=await response.text();
+  if(cible.isConnected) cible.textContent=texte;
+ }catch(error){
+  if(cible.isConnected) cible.textContent="Programme temporairement indisponible.";
+ }
 }
-chargerProgramme();
-setInterval(chargerProgramme,10000);
+startProgrammeRefresh(chargerProgramme);
 </script>
 </body>
 </html>

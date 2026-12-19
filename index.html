@@ -83,6 +83,7 @@ audio{width:100%;display:block}
 
 </style>
 <script src="assets/js/theme-init.js"></script>
+<script src="assets/js/programme-refresh.js"></script>
 </head>
 <body>
 
@@ -265,15 +266,20 @@ async function chargerProgramme(){
     try{
       const response = await fetch(file,{cache:"no-store"});
       if(!response.ok) throw new Error("HTTP " + response.status);
+
       const texte = (await response.text()).trim();
-      cible.textContent = texte || "Aucun programme communiqué";
+
+      if(cible.isConnected){
+        cible.textContent = texte || "Aucun programme communiqué";
+      }
     }catch(error){
-      if(cible.isConnected) cible.textContent = "Programme temporairement indisponible.";
+      if(cible.isConnected){
+        cible.textContent = "Programme temporairement indisponible.";
+      }
     }
   }));
 }
-chargerProgramme();
-setInterval(chargerProgramme,10000);
+startProgrammeRefresh(chargerProgramme);
 
 /* Détection d'une radio muette (lecteurs audio inchangés) */
 document.querySelectorAll(".station").forEach(station=>{
