@@ -257,11 +257,20 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 /* Programme en cours */
-function chargerProgramme(){
-  [["programme1","programme1.txt"],["programme2","programme2.txt"]].forEach(([id,file])=>{
-    fetch(file).then(r=>r.text()).then(t=>{ document.getElementById(id).textContent = t; })
-      .catch(()=>{ document.getElementById(id).textContent = "Indisponible"; });
-  });
+async function chargerProgramme(){
+  const programmes = [["programme1","programme1.txt"],["programme2","programme2.txt"]];
+  await Promise.all(programmes.map(async ([id,file])=>{
+    const cible = document.getElementById(id);
+    if(!cible) return;
+    try{
+      const response = await fetch(file,{cache:"no-store"});
+      if(!response.ok) throw new Error("HTTP " + response.status);
+      const texte = (await response.text()).trim();
+      cible.textContent = texte || "Aucun programme communiqué";
+    }catch(error){
+      if(cible.isConnected) cible.textContent = "Programme temporairement indisponible.";
+    }
+  }));
 }
 chargerProgramme();
 setInterval(chargerProgramme,10000);
